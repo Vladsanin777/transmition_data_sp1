@@ -71,10 +71,14 @@ impl Attribute for AddressMemAttr {
 
         let mut guard = state.mapped_area.lock();
 
-        *guard = Some(MappedArea {
-            address: address,
-            length: resource,
-        });
+        if let Some(area) = guard.as_mut() {
+            area.address = address;
+        } else {
+            *guard = Some(MappedArea {
+                address,
+                length: default,
+            });
+        }
 
         Ok(buf.len())
     }
@@ -110,10 +114,14 @@ impl Attribute for LengthMemAttr {
 
         let mut guard = state.mapped_area.lock();
 
-        *guard = Some(MappedArea {
-            address: resource,
-            length: length,
-        });
+        if let Some(area) = guard.as_mut() {
+            area.length = length;
+        } else {
+            *guard = Some(MappedArea {
+                address: default,
+                length: length,
+            });
+        }
 
         Ok(buf.len())
     }
