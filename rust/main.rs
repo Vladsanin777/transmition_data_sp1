@@ -1,13 +1,15 @@
 use kernel::prelude::*;
-use kernel::kobject::KObject;
-use kernel::sysfs::Attribute;
-use kernel::io::IoRaw;
-use kernel::sync::Mutex;
-use kernel::str::KString;
-
-const PAGE_SIZE: usize = 0x1000;
-
-const NAME_MODULE: &str = "transmition_data_sp1";
+use kernel::{
+    sysfs,
+    sysfs_attr,
+    device,
+    miscdevice,
+    sync::Mutex,
+    str::{
+        CString,
+        Formatter,
+    },
+};
 
 struct MappedArea {
     address: IoRaw,
@@ -52,16 +54,19 @@ impl Attribute for AddressMemAttr {
     type State = TransmitionDataSP1;
 
     fn show(state: &Self::State, buf: &mut [u8]) -> Result<usize> {
-        let guard = state.mapped_area.lock();
+        let guard: MutexGuard<> = state.mapped_area.lock();
 
         let address = match &*guard {
             Some(area) => area.address,
             None => 0,
         };
 
-        let len = kernel::sprintf!(buf, "{:#x}\n", address);
+        let formatter: Option<Formatter> =
+                Formatter::new(buf);
 
-        Ok(len)
+        core::write!(formatter, "{:#x}\n", address).map_err(|_| EINVAL)?;
+
+        Ok(formatter.len())
     }
 
     fn store(state: &Self::State, buf: &[u8]) -> Result<usize> {
@@ -102,7 +107,7 @@ impl Attribute for LengthMemAttr {
             None => 0,
         };
 
-        let len = kernel::sprintf!(buf, "{:#x}\n", length);
+        let len = kernel::fmt!(buf, "{:#x}\n", length);
 
         Ok(len)
     }
@@ -127,13 +132,15 @@ impl Attribute for LengthMemAttr {
     }
 }
 
-kernel::sysfs! {
-    name: length_mem_attr,
-    attributes: [LengthMemAttr],
+kernel::sysfs_attr! {
+    name: length_mem,
+    mode: 0o644,
+    show:
+    store:
 }
 
 module! {
     type: TransmitionDataSP1,
-    name: "transmition_data_sp1",
+    name: "transmition_data_sp1_rust",
     license: "GPL",
 }
